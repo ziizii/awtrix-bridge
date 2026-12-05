@@ -98,9 +98,29 @@ type Timer struct {
 	Start time.Time `json:"start"`
 	End   time.Time `json:"end"`
 	Back  string    `json:"back,omitempty"` // app to switch back to afterwards
+	// Source is the HA timer entity the timer follows ("" = started here).
+	Source string `json:"source,omitempty"`
+	// Left is the seconds left while the HA timer is paused (0 = not
+	// paused); End is then where it would end if resumed when paused.
+	Left float64 `json:"left,omitempty"`
 }
 
 func (t Timer) Running() bool { return !t.End.IsZero() }
+
+// Paused reports whether the timer is paused (only HA timers pause).
+func (t Timer) Paused() bool { return t.Running() && t.Left > 0 }
+
+// Same reports whether two timers show the same thing. Paused timers
+// compare by time left and total, since their End moves with the clock.
+func (t Timer) Same(o Timer) bool {
+	if t.Running() != o.Running() || t.Source != o.Source || t.Left != o.Left {
+		return false
+	}
+	if t.Paused() {
+		return t.End.Sub(t.Start) == o.End.Sub(o.Start)
+	}
+	return t.Start.Equal(o.Start) && t.End.Equal(o.End)
+}
 
 // TimerPayload encodes a timer; an empty payload clears the retained state.
 func TimerPayload(t Timer) []byte {

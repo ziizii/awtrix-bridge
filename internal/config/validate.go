@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -63,6 +64,9 @@ func (c *Config) validate() error {
 	}
 	if err := checkMelody(c.Timer.Melody); err != nil {
 		return fmt.Errorf("timer.melody: %w", err)
+	}
+	if e := c.Timer.Entity; e != "" && !strings.HasPrefix(e, "timer.") {
+		return fmt.Errorf("timer.entity: %q is not a timer.* entity", e)
 	}
 	seen := map[string]bool{TimerApp: true}
 	for _, a := range c.Apps {

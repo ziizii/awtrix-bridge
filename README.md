@@ -37,6 +37,15 @@ empty = none), so a running timer survives restarts and anything that can
 publish MQTT can start or cancel one. Options go under an optional
 top-level `timer:` (see `config.example.yaml`); no app may be named `timer`.
 
+With `timer.entity` set to an HA timer (`timer.*`), the clock's timer
+follows it: when it starts there, the clock shows exactly the same time
+left. The end time is kept locally and counted down every second; only HA
+state changes are read: pausing freezes it at HA's remaining time,
+resuming, restarting or changing the duration moves the end, cancelling
+clears it silently, and finishing (on time or early with `timer.finish`)
+plays the melody and counts up like any timer. A timer started in the
+admin UI is left alone, and adding time there stops following HA.
+
 Icons are LaMetric icon numbers. The clock only draws icons stored on it,
 so after every start the bridge uploads the ones the config uses that the
 clock lacks (it finds the clock's address on `device_topic`,

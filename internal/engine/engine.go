@@ -271,6 +271,18 @@ func (e *Engine) SetTimer(t awtrix.Timer) {
 	})
 }
 
+// SetActive passes the app the clock reports on screen to apps that
+// care (the timer returns there). Safe to call from any goroutine.
+func (e *Engine) SetActive(app string) {
+	e.exec("active", func(time.Time) {
+		for _, a := range e.apps {
+			if w, ok := a.(interface{ SetActive(string) }); ok {
+				w.SetActive(app)
+			}
+		}
+	})
+}
+
 // TimerTopic is the timer's retained state topic, "" without a timer app.
 // It only reads configuration, so it is safe from any goroutine.
 func (e *Engine) TimerTopic() string {

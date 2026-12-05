@@ -87,6 +87,9 @@ type Timer struct {
 	RTTTL         string   `yaml:"rtttl"`       // custom tune when Melody is empty
 	HoldAfter     Duration `yaml:"hold_after"`  // count up this long after it ends (default 1m)
 	SwitchBack    string   `yaml:"switch_back"` // app to show afterwards; default: the one on screen when it started
+	// Entity is an HA timer (timer.*) the clock follows: started,
+	// paused, resumed, changed, restarted, cancelled or finished there.
+	Entity string `yaml:"entity"`
 }
 
 // Tune returns the RTTTL to play when the timer ends, or "" for none.

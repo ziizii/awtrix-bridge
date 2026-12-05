@@ -26,6 +26,9 @@ type timerState struct {
 	switched bool      // the clock was switched to the timer
 	back     string    // app to switch back to
 	rang     time.Time // end the melody played for
+	active   string    // app on screen, as the clock reports it
+	haKey    string    // the HA timer state last followed
+	fresh    time.Time // when HA (re)started the timer: switch to it
 }
 
 // A timer seen after a restart does not switch the clock again once it
@@ -40,10 +43,15 @@ const (
 	timerLate  = time.Minute
 )
 
-func (a *timerApp) Name() string       { return config.TimerApp }
-func (a *timerApp) Entities() []string { return nil }
-func (a *timerApp) Ticking() bool      { return true }
-func (a *timerApp) topic() string      { return a.topics.App(config.TimerApp) }
+func (a *timerApp) Name() string { return config.TimerApp }
+func (a *timerApp) Entities() []string {
+	if a.cfg.Entity == "" {
+		return nil
+	}
+	return []string{a.cfg.Entity}
+}
+func (a *timerApp) Ticking() bool { return true }
+func (a *timerApp) topic() string { return a.topics.App(config.TimerApp) }
 
 func (a *timerApp) TimerTopic() string  { return a.topics.Timer }
 func (a *timerApp) Timer() awtrix.Timer { return a.st.t }
@@ -53,9 +61,21 @@ func (a *timerApp) SetTimer(t awtrix.Timer) {
 		a.st.back = t.Back
 	}
 	a.st.t = t
+	if t.Source != "" {
+		a.st.haKey = "" // check it against HA again (e.g. after a restart)
+	}
 }
 
-func (a *timerApp) Render(_ States, now time.Time) []Message {
+// SetActive tells the timer which app the clock shows, where a timer
+// started in HA returns to.
+func (a *timerApp) SetActive(app string) { a.st.active = app }
+
+func (a *timerApp) Render(st States, now time.Time) []Message {
+	pre := a.follow(st, now)
+	return append(pre, a.render(now)...)
+}
+
+func (a *timerApp) render(now time.Time) []Message {
 	t := a.st.t
 	if !t.Running() {
 		if a.previewing() { // a sample, so colors can be picked without a timer
@@ -63,6 +83,11 @@ func (a *timerApp) Render(_ States, now time.Time) []Message {
 		}
 		return append(a.switchBack(), remove(a.topic()))
 	}
+	if t.Paused() { // frozen at HA's remaining time
+		left := time.Duration(t.Left * float64(time.Second))
+		return []Message{show(a.topic(), a.payloadLeft(left, t.End.Sub(t.Start)))}
+	}
+
 	left := t.End.Sub(now)
 	if left < -a.cfg.HoldAfter.D() {
 		// Done: clear the retained state, which also comes back to us.
@@ -73,7 +98,7 @@ func (a *timerApp) Render(_ States, now time.Time) []Message {
 	}
 
 	msgs := []Message{show(a.topic(), a.payload(t, now))}
-	if !a.st.switched && now.Sub(t.Start) < timerFresh {
+	if !a.st.switched && (now.Sub(t.Start) < timerFresh || now.Sub(a.st.fresh) < timerFresh) {
 		a.st.switched = true
 		msgs = append(msgs, event(a.topics.Switch, awtrix.SwitchPayload(config.TimerApp)))
 	}
@@ -100,14 +125,19 @@ func (a *timerApp) sample(now time.Time) []byte {
 // payload shows the time left with a progress bar, or after the end the
 // time since in the done color.
 func (a *timerApp) payload(t awtrix.Timer, now time.Time) []byte {
-	secs := int(math.Ceil(t.End.Sub(now).Seconds()))
+	return a.payloadLeft(t.End.Sub(now), t.End.Sub(t.Start))
+}
+
+// payloadLeft shows left of total, or the time since the end.
+func (a *timerApp) payloadLeft(left, total time.Duration) []byte {
+	secs := int(math.Ceil(left.Seconds()))
 	if secs <= 0 {
 		return awtrix.AppPayload(a.cfg.Icon, countdownText(secs), a.col("done_color", a.cfg.DoneColor), nil)
 	}
 	// awtrixng's progress keys (it rejects a payload with unknown ones).
 	// The track is white unless set, which hides a white bar.
 	extra := map[string]any{
-		"progress":           barProgress(now.Sub(t.Start), t.End.Sub(t.Start)),
+		"progress":           barProgress(total-left, total),
 		"progressColor":      a.col("progress_color", or(a.cfg.ProgressColor, a.cfg.Color)),
 		"progressTrackColor": a.col("track_color", or(a.cfg.TrackColor, timerTrack)),
 	}

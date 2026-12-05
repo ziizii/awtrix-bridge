@@ -40,9 +40,12 @@ type TimerStatus struct {
 	Running   bool      `json:"running"`
 	Start     time.Time `json:"start"`
 	End       time.Time `json:"end"`
-	HoldAfter int       `json:"hold_after"` // seconds it counts up after the end
-	Melody    string    `json:"melody"`     // melody name, "off", or "custom"
-	Icon      string    `json:"icon"`       // LaMetric icon id, "" = none
+	HoldAfter int       `json:"hold_after"`       // seconds it counts up after the end
+	Melody    string    `json:"melody"`           // melody name, "off", or "custom"
+	Icon      string    `json:"icon"`             // LaMetric icon id, "" = none
+	Source    string    `json:"source,omitempty"` // HA timer it follows
+	Paused    bool      `json:"paused"`
+	Left      float64   `json:"left,omitempty"` // seconds left while paused
 }
 
 // ChimeStatus is the hourly chime choice and what silences it.
@@ -80,6 +83,7 @@ func (s *Supervisor) Status() Status {
 	t, tc := inst.eng.Timer(), inst.cfg.Timer
 	st.Timer = TimerStatus{
 		Running: t.Running(), Start: t.Start, End: t.End,
+		Source: t.Source, Paused: t.Paused(), Left: t.Left,
 		HoldAfter: int(tc.HoldAfter.D().Seconds()), Melody: melodyChoice(tc.Melody, tc.RTTTL), Icon: tc.Icon,
 	}
 	for _, a := range inst.cfg.Apps {

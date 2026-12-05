@@ -39,6 +39,7 @@ timer:                          # optional: the timer started from the admin UI
   # track_color: "#303030"      # the bar's unfilled part
   # hold_after: 1m              # counts up this long after the end
   # switch_back: Time           # default: the app on screen when it started
+  # entity: timer.tv_10m_timer  # follow an HA timer: start, pause, resume, change, cancel, finish
 
 apps:
   - name: radon

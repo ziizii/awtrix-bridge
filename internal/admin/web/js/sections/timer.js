@@ -231,26 +231,30 @@ export function render(s) {
   const t = s.timer;
   p.root.hidden = !t;
   if (!t) return;
-  const now = Date.now(), start = new Date(t.start).getTime(), end = new Date(t.end).getTime();
-  const done = t.running && now >= end;
+  const start = new Date(t.start).getTime(), end = new Date(t.end).getTime();
+  // A paused (HA) timer is frozen: show it as of its paused time left.
+  const now = t.paused ? end - t.left * 1000 : Date.now();
+  const done = t.running && !t.paused && now >= end;
+  const ha = t.source ? " · from Home Assistant" : "";
 
   p.setup.hidden = t.running;
   p.run.hidden = !t.running;
-  p.root.classList.toggle("running", t.running && !done);
+  p.root.classList.toggle("running", t.running && !done && !t.paused);
   p.root.classList.toggle("done", done);
   ui.badge("now", t.running, "timer");
   p.chip.hidden = !t.running;
   p.sub.textContent = !t.running ? "Counts down on the clock, then plays a sound"
-    : done ? "Counting up on the clock" : "Running on the clock";
+    : (done ? "Counting up on the clock" : t.paused ? "Paused" : "Running on the clock") + ha;
 
   if (t.running) {
     const shown = clockApps(s).find(a => a.app === "timer");
     p.matrix.show(shown && !shown.frame.off ? shown.frame : { text: clockText(end - now) });
-    p.chip.textContent = done ? "Done" : "Ends " + hhmm(t.end);
+    p.chip.textContent = done ? "Done" : t.paused ? "Paused" : "Ends " + hhmm(t.end);
     p.chip.className = "chip " + (done ? "bad" : "accent");
     p.left.textContent = done ? "Time's up" : clockText(end - now);
     p.ends.textContent = done
       ? "Ended at " + hhmm(t.end) + " · clears in " + span(end + t.hold_after * 1000 - now)
+      : t.paused ? "of " + span(end - start) + " · paused"
       : "of " + span(end - start) + " · ends at " + hhmm(t.end);
     p.fill.style.width = (end > start ? Math.min(100, (100 * (now - start)) / (end - start)) : 100) + "%";
     p.cancel.lastChild.textContent = done ? "Dismiss" : "Cancel";

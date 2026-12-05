@@ -141,9 +141,16 @@ func (s *Supervisor) ExtendTimer(seconds int) error {
 		return fmt.Errorf("can add 1s to %v, got %ds", maxTimer, seconds)
 	}
 	now := time.Now()
+	if t.Paused() { // resume it here
+		total := t.End.Sub(t.Start)
+		t.End = now.Add(time.Duration(t.Left * float64(time.Second)))
+		t.Start = t.End.Add(-total)
+	}
 	if t.End.Before(now) {
 		t.Start, t.End = now, now
 	}
+	// Extended here, it no longer follows HA (whose end would cancel it).
+	t.Source, t.Left = "", 0
 	t.End = t.End.Add(time.Duration(seconds) * time.Second)
 	return inst.setTimer(t)
 }

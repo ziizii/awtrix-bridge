@@ -120,6 +120,7 @@ func (i *instance) onConnect(c mqtt.Client) {
 		i.activeMu.Lock()
 		i.active = string(m.Payload())
 		i.activeMu.Unlock()
+		i.eng.SetActive(string(m.Payload()))
 	})
 	c.Subscribe(i.topics.Device, 0, func(_ mqtt.Client, m mqtt.Message) {
 		ip := awtrix.DeviceIP(m.Payload())
